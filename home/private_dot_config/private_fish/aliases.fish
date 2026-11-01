@@ -1,15 +1,16 @@
-abbr --add jk --position command prevd
-abbr --add kj --position command nextd
-abbr --add grep --position command rg -uu # like grep -R
+abbr --add ardo --position command arduino-cli
 abbr --add find --position command fd -IH
-abbr --add rm --position command trash # try to use trash pls
 abbr --add g --position command git
 abbr --add gco --position command git checkout
+abbr --add glow --position command glow --pager
+abbr --add grep --position command rg -uu # like grep -R
+abbr --add jk --position command prevd
+abbr --add kj --position command nextd
+abbr --add mux --position command tmuxinator
+abbr --add rm --position command trash # try to use trash pls
 abbr --add sg --position command ast-grep
 abbr --add tree --position command tree --gitignore
-abbr --add glow --position command glow --pager
-abbr --add ardo --position command arduino-cli
-abbr --add mux --position command tmuxinator
+
 # persistent claude on desktop; creates cc if gone. $(terminal_theme) reads the
 # client's target when cc runs, so the host's target follows the terminal you're on.
 # The host's fish parses the string: escape the value so it arrives as one literal

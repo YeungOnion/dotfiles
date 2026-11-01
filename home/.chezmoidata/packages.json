@@ -26,14 +26,16 @@
     "youplot",
     "zoxide",
     "vivid",
-    "usage"
+    "usage",
+    "gum"
   ],
   "brew_packages_linux": [
     "xclip"
   ],
   "brew_packages_darwin": [],
   "brew_tap_packages": [
-    "oven-sh/bun/bun"
+    "oven-sh/bun/bun",
+    "eth-p/software/bat-extras-batman"
   ],
   "cargo_plugins": [
     "binstall",

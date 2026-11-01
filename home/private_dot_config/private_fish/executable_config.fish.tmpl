@@ -45,7 +45,7 @@ if status is-interactive
     # pager related
     if command -q bat
         set -gx PAGER bat -p
-        set -g MANPAGER batman
+        set -gx MANPAGER batman
     else
         set -gx PAGER cat
     end
