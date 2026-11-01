@@ -51,11 +51,11 @@ else
     check_fail "EDITOR universal var is '${editor}' (expected hx)"
 fi
 
-bat_dark=$(fish -c 'echo $BAT_THEME_DARK' 2>/dev/null)
-if [[ "$bat_dark" == "Dracula" ]]; then
-    ok "BAT_THEME_DARK universal var is Dracula"
+bat_theme=$(fish -c 'echo $BAT_THEME' 2>/dev/null)
+if [[ "$bat_theme" == "light" || "$bat_theme" == "dark" ]]; then
+    ok "fresh shell exports BAT_THEME from terminal_theme (${bat_theme})"
 else
-    check_fail "BAT_THEME_DARK universal var is '${bat_dark}' (expected Dracula)"
+    check_fail "fresh shell BAT_THEME is '${bat_theme}' (expected light or dark)"
 fi
 
 # ── after dotfiles phase ──────────────────────────────────────────────────────

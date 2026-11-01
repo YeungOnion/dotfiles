@@ -44,14 +44,6 @@ set -l _dark_reg "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersio
 
 # ── Theme name mapping: pure logic ────────────────────────────────────────────
 
-@echo "bat theme name mapping"
-
-@test "bat name for light returns BAT_THEME_LIGHT when set" \
-    (set -g BAT_THEME_LIGHT SentinelLight; __terminal_theme_bat_name light) = SentinelLight
-
-@test "bat name for dark returns BAT_THEME_DARK when set" \
-    (set -g BAT_THEME_DARK SentinelDark; __terminal_theme_bat_name dark) = SentinelDark
-
 @echo "vivid theme name mapping"
 
 @test "vivid name for light returns VIVID_THEME_LIGHT when set" \
@@ -70,16 +62,19 @@ set -l _dark_reg "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersio
 
 @echo "Apply: on-variable sets BAT_THEME and LS_COLORS"
 
-# Pin overrides to sentinels so tests are independent of user universal vars
-set -g BAT_THEME_LIGHT SentinelLight
-set -g BAT_THEME_DARK SentinelDark
 set -ge VIVID_THEME_LIGHT; set -ge VIVID_THEME_DARK
 
-@test "BAT_THEME set to BAT_THEME_LIGHT when terminal_theme becomes light" \
-    (set -g terminal_theme dark; set -g terminal_theme light; echo $BAT_THEME) = SentinelLight
+@test "BAT_THEME is light when terminal_theme becomes light" \
+    (set -g terminal_theme dark; set -g terminal_theme light; echo $BAT_THEME) = light
 
-@test "BAT_THEME set to BAT_THEME_DARK when terminal_theme becomes dark" \
-    (set -g terminal_theme light; set -g terminal_theme dark; echo $BAT_THEME) = SentinelDark
+@test "BAT_THEME is dark when terminal_theme becomes dark" \
+    (set -g terminal_theme light; set -g terminal_theme dark; echo $BAT_THEME) = dark
+
+@test "BAT_THEME is exported so scripts inherit it" \
+    (set -g terminal_theme dark; set -g terminal_theme light; env | string match -q 'BAT_THEME=light'; and echo yes; or echo no) = yes
+
+@test "a fresh shell exports BAT_THEME matching the terminal_theme universal" \
+    (fish -c 'test "$BAT_THEME" = "$terminal_theme"; and echo yes; or echo no') = yes
 
 @test "LS_COLORS non-empty when terminal_theme becomes light" \
     (set -g terminal_theme dark; set -ge LS_COLORS; set -g terminal_theme light; test -n "$LS_COLORS"; and echo yes; or echo no) = yes

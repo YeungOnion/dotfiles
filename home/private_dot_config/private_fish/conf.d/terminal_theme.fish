@@ -24,16 +24,6 @@ function __terminal_theme_query -a reg
         /v AppsUseLightTheme 2>/dev/null)
 end
 
-# Pure: bat theme name for light|dark, respects BAT_THEME_LIGHT/BAT_THEME_DARK overrides
-function __terminal_theme_bat_name -a theme
-    switch $theme
-        case light
-            set -q BAT_THEME_LIGHT && echo $BAT_THEME_LIGHT || echo GitHub
-        case dark
-            set -q BAT_THEME_DARK && echo $BAT_THEME_DARK || echo Dracula
-    end
-end
-
 # Pure: vivid theme name for light|dark, respects VIVID_THEME_LIGHT/VIVID_THEME_DARK overrides
 function __terminal_theme_vivid_name -a theme
     switch $theme
@@ -56,11 +46,16 @@ function __terminal_theme_claude_name -a theme
     end
 end
 
-# Effect: apply BAT_THEME and LS_COLORS whenever terminal_theme changes
+# Effect: apply BAT_THEME and LS_COLORS whenever terminal_theme changes, and once at
+# startup (--on-variable does not fire for the value a shell starts with).
+# BAT_THEME is the word itself: bat resolves light|dark through its own
+# --theme-light/--theme-dark defaults. Exported, so scripts and picker previews
+# inherit it and never need to ask.
 function __terminal_theme_apply --on-variable terminal_theme
     switch $terminal_theme
         case light dark
-            set -gx BAT_THEME (__terminal_theme_bat_name $terminal_theme)
+            set -gx BAT_THEME $terminal_theme
             set -gx LS_COLORS (vivid generate (__terminal_theme_vivid_name $terminal_theme))
     end
 end
+__terminal_theme_apply

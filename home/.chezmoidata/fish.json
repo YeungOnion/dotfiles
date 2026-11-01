@@ -19,8 +19,6 @@
     "~/.pixi/bin"
   ],
   "fish_universal": {
-    "BAT_THEME_DARK": "Dracula",
-    "BAT_THEME_LIGHT": "OneHalfLight",
     "EDITOR": "hx",
     "hydro_multiline": "true"
   }
