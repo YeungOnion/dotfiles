@@ -45,7 +45,11 @@ if status is-interactive
     # pager related
     if command -q bat
         set -gx PAGER bat -p
-        set -gx MANPAGER batman
+        # batman is a man replacement, not a pager: as MANPAGER it opens an fzf page
+        # finder (alt-h, man). Give man a real pager command with explicit bat args.
+        # MANROFFOPT=-c makes man emit overstrike (not SGR) so col -bx strips it cleanly.
+        set -gx MANPAGER "sh -c 'col -bx | bat -l man -p'"
+        set -gx MANROFFOPT -c
     else
         set -gx PAGER cat
     end
