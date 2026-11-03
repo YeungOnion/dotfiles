@@ -18,6 +18,9 @@ jobs:
 
       - name: Init chezmoi (generates config from .chezmoi.toml.tmpl)
         run: |
+          # no TTY on the runner: pre-answer every prompt (taps declined), like the Dockerfile
+          mkdir -p ~/.config/chezmoi
+          cp $GITHUB_WORKSPACE/chezmoi.test.toml ~/.config/chezmoi/chezmoi.toml
           chezmoi init --source=$GITHUB_WORKSPACE
           mkdir -p ~/.local/share
           ln -s $GITHUB_WORKSPACE/home ~/.local/share/chezmoi
