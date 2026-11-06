@@ -27,7 +27,8 @@
     "zoxide",
     "vivid",
     "usage",
-    "gum"
+    "gum",
+    "duckdb"
   ],
   "brew_packages_linux": [
     "xclip"
