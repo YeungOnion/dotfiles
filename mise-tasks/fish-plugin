@@ -1,7 +1,11 @@
 #!/usr/bin/env -S fish --no-config
 #MISE description="Add or remove a fisher plugin in chezmoi data, then install via chezmoi"
-#USAGE arg "<action>" help="add or remove"
-#USAGE arg "<plugin>" help="owner/repo, e.g. jorgebucaran/fishtape"
+#USAGE arg "<action>" help="add or remove" {
+#USAGE   choices "add" "remove"
+#USAGE }
+#USAGE arg "<plugin>" help="owner/repo, e.g. jorgebucaran/fishtape" {
+#USAGE   complete run="[ \"{{words[1]}}\" = remove ] || exit 0; jq -r '.fish_plugins[]' \"$(chezmoi source-path 2>/dev/null)/.chezmoidata/fish.json\""
+#USAGE }
 
 set -l repo (path resolve (status dirname)/..)
 set -q DOTFILES_DATA_DIR; or set -l DOTFILES_DATA_DIR $repo/home/.chezmoidata

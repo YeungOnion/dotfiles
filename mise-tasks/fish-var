@@ -1,7 +1,11 @@
 #!/usr/bin/env -S fish --no-config
 #MISE description="Set or unset a fish universal variable in chezmoi data, then apply"
-#USAGE arg "<action>" help="set or unset"
-#USAGE arg "<name>" help="variable name"
+#USAGE arg "<action>" help="set or unset" {
+#USAGE   choices "set" "unset"
+#USAGE }
+#USAGE arg "<name>" help="variable name" {
+#USAGE   complete run="jq -r '.fish_universal | keys[]' \"$(chezmoi source-path 2>/dev/null)/.chezmoidata/fish.json\""
+#USAGE }
 #USAGE arg "[value]" help="value (required for set)"
 
 set -l repo (path resolve (status dirname)/..)

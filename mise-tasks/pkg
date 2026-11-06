@@ -1,8 +1,14 @@
 #!/usr/bin/env -S fish --no-config
 #MISE description="Add or remove a package in chezmoi data, then install or uninstall it"
-#USAGE arg "<action>" help="add or remove"
-#USAGE arg "<manager>" help="brew, brew-linux, brew-darwin, brew-tap, cargo-plugin, cargo-bin or uv"
-#USAGE arg "<name>" help="package name; cargo-plugin accepts cargo-x or x; brew-tap takes owner/tap/formula"
+#USAGE arg "<action>" help="add or remove" {
+#USAGE   choices "add" "remove"
+#USAGE }
+#USAGE arg "<manager>" help="package manager whose list in packages.json changes" {
+#USAGE   choices "brew" "brew-linux" "brew-darwin" "brew-tap" "cargo-plugin" "cargo-bin" "uv"
+#USAGE }
+#USAGE arg "<name>" help="package name; cargo-plugin accepts cargo-x or x; brew-tap takes owner/tap/formula" {
+#USAGE   complete run="[ \"{{words[1]}}\" = remove ] || exit 0; jq -r --arg m \"{{words[2]}}\" '{brew:\"brew_packages\",\"brew-linux\":\"brew_packages_linux\",\"brew-darwin\":\"brew_packages_darwin\",\"brew-tap\":\"brew_tap_packages\",\"cargo-plugin\":\"cargo_plugins\",\"cargo-bin\":\"cargo_binaries\",uv:\"uv_packages\"}[$m] as $k | .[$k // empty][]' \"$(chezmoi source-path 2>/dev/null)/.chezmoidata/packages.json\""
+#USAGE }
 
 set -l repo (path resolve (status dirname)/..)
 set -q DOTFILES_DATA_DIR; or set -l DOTFILES_DATA_DIR $repo/home/.chezmoidata
