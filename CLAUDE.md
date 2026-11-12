@@ -121,8 +121,63 @@ The machine that serves those sessions answers `cc_host` (promptBoolOnce) yes. I
 first; a cc host is never asked `cc_host_user` and stores it blank (no ssh entry for itself,
 even over an old answer). Only on a cc host is
 `tmux-cc.service` deployed (`.chezmoiignore`) and enabled by script 07, which also warns when
-linger is off or the Windows `WSL keepalive` task is missing (it never creates the task).
+linger is off (the Windows side is script 09, next section).
 Answering no later does not disable an already-enabled service.
+
+## WSL keepalive: one Windows supervisor over per-distro target files
+
+On the cc host under WSL, script 09 (`run_onchange_after_09-wsl-keepalive`) installs one Windows
+task, `WSL keepalive`, and enrolls the distro it runs in. Sources are
+`home/.chezmoitemplates/wsl-service/` (`wsl-supervisor.ps1`, `decide.ps1`, `register.ps1`),
+copied to `%LOCALAPPDATA%\wsl-service` only when they differ; `register.ps1` replaces an existing
+unmanaged task of that name (exported once to `previous-task.xml`). One supervisor ticks every
+10 s over `state\<distro>\target`: each directory holding a `target` file (`running` or
+`stopped`; anything else, a missing file, or a distro WSL does not know = left alone, noted once
+in `state\supervisor.log`) enrolls that distro, and the distro list is just those directories.
+It reconciles each with its holder `conhost --headless wsl.exe -d <distro> --exec sleep infinity`,
+matched by exact distro name. `wsl-service [-d <distro>] status|stop|start` (`~/.local/bin`,
+same hosts only) writes the file; `stop` is the one path that does not restart WSL, and
+`wsl-service -d <other> start` enrolls another distro. There is no machine-wide list and nothing
+in chezmoi data: each distro's own chezmoi enrolls itself via `WSL_DISTRO_NAME` (unset in agent
+shells: script 09 fails there, run it from a real shell). Script 09 records the state root in
+`~/.local/state/wsl-service/state-dir` so the CLI never calls Windows.
+- Upgrade from the single-distro install (one supervisor per `-Distro`, flat `state\desired`,
+  later `state\target`): `register.ps1` moves the flat file to `state\<distro>\target` after the
+  old supervisor is stopped and before the new one starts (an old supervisor reads a missing
+  file as `running`), taking the distro from the old task's arguments. The holder survives and
+  is adopted; a `stopped` survives. Both measured (`migrate.tests.ps1`).
+- Why a file: `wsl --terminate` kills the holder and the holder exits 0, the same as any other
+  end, so a deliberate stop cannot be told from a crash by what the supervisor sees.
+- Task: logon trigger plus a 5-minute repeat, `MultipleInstances = IgnoreNew`. The repeat is
+  the supervisor's crash recovery: killing the supervisor process does not restart it by
+  itself (measured), and a repeat while it runs is ignored (measured, no stacking).
+- It needs a logged-on Windows session (default Interactive principal). Before login after a
+  reboot nothing runs; a stored password and elevation would be needed, and are not set up.
+  After login the supervisor resumes whatever `target` says, so a stop survives a reboot.
+- Restart a supervisor by killing only its process, then `Start-ScheduledTask`.
+  `Stop-ScheduledTask` ends the task's whole process tree, holder included; the new supervisor
+  adopts a surviving holder.
+- A failed or empty probe is "unknown", never "down": the tick does nothing (`decide.ps1`).
+  PowerShell unrolls one-element arrays: helpers return `,@(...)` and callers use the result
+  as is (`@(Get-Holders)` on top made the count always 1: duplicates never collapsed).
+- `Register-ScheduledTask` with an explicit `-Principal -UserId $env:USERNAME` was denied
+  unelevated; the default principal registers fine, so no elevation is needed.
+- Calls from WSL to Windows drop now and then (`UtilAcceptVsock ... accept4 failed 110`, also
+  `WSAETIMEDOUT` on `wsl --import`); script 09 retries 3 times and then exits 1 so chezmoi
+  retries on the next apply. `wsl --exec` into a minimal Alpine distro hung twice; run
+  nothing in a test distro except the holder.
+- Tests: `tests/fish/wsl_keepalive_test.fish` (host tier, read-only, includes the pure
+  decision table through `powershell.exe -EncodedCommand`; stdin to `-Command -` printed
+  nothing). Manual tier in `tests/windows/`, throwaway distro only (an imported Alpine
+  minirootfs; clean up with `cleanup.ps1`, then `wsl --unregister`): `live.tests.ps1` (two
+  distros under one supervisor), `migrate.tests.ps1` (with the frozen old scripts in
+  `fixtures/single-distro/`), `script09_e2e.sh <a> <b>`, `repeat_trigger.tests.ps1`. Use
+  two names where one is a prefix of the other (`probe-ka`, `probe-ka-b`): a loose
+  `-Distro probe-ka` match once covered both. Match processes by the test's own state root
+  and exact names, so a cleanup cannot kill another run's processes (a forked session was
+  running tests in `C:\temp` at the same time). Pass conditions there are stopwatch times,
+  `wsl --list --running`, CIM process counts and the supervisor's own log, never only
+  outside state (the log showed a bug the outside signals missed).
 
 ## keyd: root-owned config, native Linux only
 

@@ -1,0 +1,113 @@
+#!/bin/bash
+# wsl-service - ask the Windows-side WSL keepalive supervisor to keep a distro up, or take it down.
+#
+# Usage: wsl-service [-d <distro>] status          show the target state and whether the supervisor is ticking
+#        wsl-service [-d <distro>] stop [--yes]    intentional teardown: the supervisor terminates the distro within
+#                                                  one tick (~10 s) and keeps it down. Ends every session in it, this
+#                                                  one included when the distro is the current one.
+#        wsl-service [-d <distro>] start           target state running. For a distro that is not enrolled yet this
+#                                                  enrolls it (the supervisor picks it up within a tick); for a
+#                                                  stopped distro, start it from Windows (see `status`).
+# The distro defaults to this one ($WSL_DISTRO_NAME). Exit: status 0 = supervisor ticking, 1 = stale/silent/not
+# enrolled, 2 = no supervisor installed or bad usage.
+#
+# One Windows supervisor keeps every enrolled distro: <state>\<distro>\target holds running|stopped, and a directory
+# there enrolls the distro. <state>\last-tick is the supervisor's heartbeat. <state> is found through the pointer
+# file ~/.local/state/wsl-service/state-dir that chezmoi script 09 writes. Test override: WSL_SERVICE_STATE_DIR.
+set -euo pipefail
+
+pointer=${XDG_STATE_HOME:-$HOME/.local/state}/wsl-service/state-dir
+stale_after=45   # seconds; the supervisor ticks every 10 s
+
+die() { echo "wsl-service: $*" >&2; exit "${2:-2}"; }
+
+state_root() {
+    if [ -n "${WSL_SERVICE_STATE_DIR:-}" ]; then printf '%s\n' "$WSL_SERVICE_STATE_DIR"; return; fi
+    [ -r "$pointer" ] || die "no supervisor installed (missing $pointer): run chezmoi apply --include=scripts"
+    cat "$pointer"
+}
+
+# running when enrolled and the file says so; anything else unknown
+target() {
+    local f=$1/$2/target v
+    [ -f "$f" ] || { echo "not enrolled"; return; }
+    v=$(tr -d '\r\n ' < "$f")
+    case "$v" in running | stopped) echo "$v" ;; *) echo "unknown($v)" ;; esac
+}
+
+# seconds since the supervisor's last heartbeat, or -1
+tick_age() {
+    local f=$1/last-tick
+    [ -f "$f" ] || { echo -1; return; }
+    echo $(( $(date +%s) - $(stat -c %Y "$f") ))
+}
+
+write_target() {
+    local dir=$1/$2 value=$3 tmp
+    mkdir -p "$dir"
+    tmp=$(mktemp "$dir/.target.XXXXXX")
+    printf '%s\n' "$value" > "$tmp"
+    mv -f "$tmp" "$dir/target"
+}
+
+cmd_status() {
+    local root=$1 distro=$2 age d
+    d=$(target "$root" "$distro")
+    age=$(tick_age "$root")
+    echo "distro:     $distro"
+    echo "target:     $d"
+    if [ "$age" -lt 0 ]; then
+        echo "supervisor: silent (no heartbeat yet)"
+        return 1
+    elif [ "$age" -gt "$stale_after" ]; then
+        echo "supervisor: stale (last tick ${age}s ago)"
+        return 1
+    fi
+    echo "supervisor: ticking (last tick ${age}s ago)"
+    if [ "$d" = "not enrolled" ]; then return 1; fi
+    if [ "$d" = stopped ]; then
+        echo "to start again, from Windows: echo running> \"$(wslpath -w "$root/$distro" 2>/dev/null || echo "$root/$distro")\\target\"  (then wait one tick, or start the distro)"
+    fi
+}
+
+cmd_stop() {
+    local root=$1 distro=$2 age
+    [ "$(target "$root" "$distro")" != "not enrolled" ] || die "$distro is not enrolled: nothing to stop" 1
+    age=$(tick_age "$root")
+    if [ "$age" -lt 0 ] || [ "$age" -gt "$stale_after" ]; then
+        die "supervisor is not ticking (age ${age}s): nothing would carry out the stop; see \`wsl-service status\`" 1
+    fi
+    if [ "${3:-}" != --yes ]; then
+        [ -t 0 ] || die "refusing to stop without a terminal; pass --yes" 1
+        read -r -p "Terminate WSL distro $distro in about 10 s, ending all its sessions? [y/N] " ans
+        [ "$ans" = y ] || [ "$ans" = Y ] || die "cancelled" 1
+    fi
+    write_target "$root" "$distro" stopped
+    echo "target=stopped written for $distro; the supervisor terminates it within ~10 s and keeps it down."
+}
+
+cmd_start() {
+    write_target "$1" "$2" running
+    echo "target=running written for $2."
+}
+
+distro=${WSL_DISTRO_NAME:-}
+if [ "${1:-}" = -d ]; then
+    [ $# -ge 2 ] || die "usage: wsl-service [-d <distro>] status|stop [--yes]|start" 2
+    distro=$2
+    shift 2
+fi
+case "${1:-}" in -h | --help | help)
+    sed -n '2,/^set -euo/p' "$0" | sed '$d' | sed 's/^# \{0,1\}//'
+    exit 0
+    ;;
+esac
+[ -n "$distro" ] || die "no distro: run it inside WSL or pass -d <distro>" 2
+[[ "$distro" =~ ^[A-Za-z0-9._-]+$ ]] || die "bad distro name '$distro'" 2
+
+case "${1:-}" in
+    status) cmd_status "$(state_root)" "$distro" ;;
+    stop) cmd_stop "$(state_root)" "$distro" "${2:-}" ;;
+    start) cmd_start "$(state_root)" "$distro" ;;
+    *) die "usage: wsl-service [-d <distro>] status|stop [--yes]|start" 2 ;;
+esac

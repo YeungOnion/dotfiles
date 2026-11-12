@@ -6,6 +6,10 @@
 {{ if not (get . "cc_host") -}}
 .config/systemd/user/tmux-cc.service
 {{ end -}}
+# wsl-service talks to the Windows keepalive supervisor; only on the cc host under WSL (script 09 installs it)
+{{ if not (and (get . "cc_host") (eq .chezmoi.os "linux") (contains "microsoft" (lower .chezmoi.kernel.osrelease))) -}}
+.local/bin/wsl-service
+{{ end -}}
 # Keys and machine-only ssh config (config.local) never enter the repo
 .ssh/*
 !.ssh/config

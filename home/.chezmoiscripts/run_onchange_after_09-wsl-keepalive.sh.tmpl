@@ -1,0 +1,98 @@
+{{ if and (get . "cc_host") (eq .chezmoi.os "linux") (contains "microsoft" (lower .chezmoi.kernel.osrelease)) -}}
+#!/bin/bash
+set -eufo pipefail
+
+# WSL keepalive: one Windows scheduled task runs a supervisor that keeps every enrolled distro alive (holder:
+# conhost --headless wsl.exe --exec sleep infinity), restarts it within one tick, and tears a distro down when
+# `wsl-service stop` writes "stopped" to its target file. This script enrolls the distro it runs in
+# (WSL_DISTRO_NAME) by seeding <state>\<distro>\target; there is no machine-wide distro list, so each distro's own
+# chezmoi enrolls itself. Only on the cc host, under WSL (renders empty elsewhere).
+# Sources: .chezmoitemplates/wsl-service/. Hashes below re-run this script when any of them changes.
+#   supervisor: {{ include (joinPath .chezmoi.sourceDir ".chezmoitemplates" "wsl-service" "wsl-supervisor.ps1") | sha256sum }}
+#   decide:     {{ include (joinPath .chezmoi.sourceDir ".chezmoitemplates" "wsl-service" "decide.ps1") | sha256sum }}
+#   register:   {{ include (joinPath .chezmoi.sourceDir ".chezmoitemplates" "wsl-service" "register.ps1") | sha256sum }}
+#
+# Idempotent: it copies a file only when it differs, and register.ps1 changes nothing when the task already
+# matches. A rerun with nothing to do prints one line. Failures exit 1 (never exit 0 on a failure: chezmoi
+# would record the script as done and not retry).
+# Test overrides: WSL_KEEPALIVE_DISTRO, WSL_KEEPALIVE_TASK, WSL_KEEPALIVE_DIR (Windows path),
+# WSL_KEEPALIVE_POINTER (where the state dir is recorded for wsl-service).
+
+tmpl={{ joinPath .chezmoi.sourceDir ".chezmoitemplates" "wsl-service" | quote }}
+ps=/mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe
+distro=${WSL_KEEPALIVE_DISTRO:-${WSL_DISTRO_NAME:-}}
+task=${WSL_KEEPALIVE_TASK:-WSL keepalive}
+pointer=${WSL_KEEPALIVE_POINTER:-${XDG_STATE_HOME:-$HOME/.local/state}/wsl-service/state-dir}
+
+if [ ! -x "$ps" ] || [ ! -e /proc/sys/fs/binfmt_misc/WSLInterop ]; then
+    echo "⏭ wsl-keepalive: no Windows interop, skipping" >&2
+    exit 0
+fi
+if [ -z "$distro" ]; then
+    echo "✗ wsl-keepalive: WSL_DISTRO_NAME is empty" >&2
+    exit 1
+fi
+
+# powershell.exe prints a UNC warning from a \\wsl.localhost working directory.
+cd /
+
+# Windows calls from WSL drop now and then ("UtilAcceptVsock ... accept4 failed 110"): retry, then fail.
+ps_out() {
+    local try out rc
+    for try in 1 2 3; do
+        rc=0
+        out=$("$ps" -NoProfile -NonInteractive -ExecutionPolicy Bypass "$@" 2>&1 </dev/null) || rc=$?
+        out=$(printf '%s\n' "$out" | tr -d '\r\0')
+        case "$out" in *UtilAcceptVsock*) rc=1 ;; esac
+        if [ "$rc" -eq 0 ]; then printf '%s\n' "$out"; return 0; fi
+        [ "$try" -lt 3 ] && sleep 3
+    done
+    printf '%s\n' "$out" >&2
+    return 1
+}
+
+if [ -n "${WSL_KEEPALIVE_DIR:-}" ]; then
+    dir_win=$WSL_KEEPALIVE_DIR
+else
+    local_app=$(ps_out -Command '[Environment]::GetFolderPath("LocalApplicationData")' | tail -n 1) || {
+        echo "✗ wsl-keepalive: could not ask Windows for LocalAppData" >&2
+        exit 1
+    }
+    case "$local_app" in
+        [A-Za-z]:\\*) ;;
+        *) echo "✗ wsl-keepalive: unexpected LocalAppData '$local_app'" >&2; exit 1 ;;
+    esac
+    dir_win="$local_app\\wsl-service"
+fi
+dir_lin=$(wslpath -u "$dir_win")
+mkdir -p "$dir_lin"
+
+changed=0
+for f in decide.ps1 wsl-supervisor.ps1 register.ps1; do
+    if ! cmp -s "$tmpl/$f" "$dir_lin/$f"; then
+        cp "$tmpl/$f" "$dir_lin/$f.new"
+        mv -f "$dir_lin/$f.new" "$dir_lin/$f"
+        changed=1
+    fi
+done
+
+args=(-File "$(wslpath -w "$dir_lin/register.ps1")" -Distro "$distro" -Dir "$dir_win" -TaskName "$task")
+if [ "$changed" -eq 1 ]; then args+=(-Restart); fi
+result=$(ps_out "${args[@]}") || {
+    echo "✗ wsl-keepalive: register.ps1 failed (see above); rerun chezmoi apply --include=scripts" >&2
+    exit 1
+}
+summary=$(printf '%s\n' "$result" | tail -n 1)
+
+# Where `wsl-service` finds the state directory, without calling Windows.
+mkdir -p "$(dirname "$pointer")"
+if [ "$(cat "$pointer" 2>/dev/null || true)" != "$dir_lin/state" ]; then
+    printf '%s\n' "$dir_lin/state" > "$pointer"
+fi
+
+if [ "$changed" -eq 0 ] && [ "$summary" = "registered=False restarted=False enrolled=False supervisor=ticking" ]; then
+    echo "✓ wsl-keepalive up to date ($distro)"
+else
+    echo "wsl-keepalive ($distro): files changed=$changed; $summary"
+fi
+{{ end -}}
