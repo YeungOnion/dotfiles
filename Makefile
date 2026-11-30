@@ -33,6 +33,7 @@ test-unit:
 	         tests/fish/scratch_completion_test.fish \
 	         tests/fish/brew_taps_test.fish \
 	         tests/fish/ssh_config_test.fish \
+	         tests/fish/history_ignore_test.fish \
 	         tests/fish/tmux_host_marker_test.fish \
 	         tests/fish/inline_script_guard_test.fish'
 

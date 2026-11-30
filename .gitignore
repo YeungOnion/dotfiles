@@ -1,3 +1,13 @@
 node_modules
 **/__pycache__
 **/fish_variables*
+# shell/REPL history (also ignored by home/.chezmoiignore)
+**/fish_history*
+**/.bash_history
+**/.zsh_history
+**/.python_history
+**/.lesshst
+**/.viminfo
+**/.psql_history
+**/.node_repl_history
+**/.duckdb_history

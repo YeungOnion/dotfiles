@@ -10,6 +10,16 @@
 {{ if not (and (get . "cc_host") (eq .chezmoi.os "linux") (contains "microsoft" (lower .chezmoi.kernel.osrelease))) -}}
 .local/bin/wsl-service
 {{ end -}}
+# Shell and REPL history never enters the repo (it holds pasted tokens)
+.local/share/fish/fish_history*
+.bash_history
+.zsh_history
+.python_history
+.lesshst
+.viminfo
+.psql_history
+.node_repl_history
+.duckdb_history
 # Keys and machine-only ssh config (config.local) never enter the repo
 .ssh/*
 !.ssh/config
