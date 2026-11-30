@@ -2,3 +2,4 @@
 .config/fish/conf.d/zoxide.fish
 .config/fish/functions/__terminal_theme_set.fish
 .config/tmux/scripts/tmux-theme-sync.sh
+.config/tmux/scripts/bridge-status.sh
