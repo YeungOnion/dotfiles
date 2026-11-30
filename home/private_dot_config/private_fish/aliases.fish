@@ -18,6 +18,11 @@ abbr --add tree --position command tree --gitignore
 # stdin). A bad target sends '', which only prints the host's target.
 abbr --add cc --position command 'ssh -t blizzard-vjff9dr-wsl "terminal_theme $(string escape -- "$(terminal_theme)"); tmux new-session -A -s cc"'
 
+# ai-job-search tmux session on desktop (tmuxinator starts or reattaches it), with
+# pipeline-view forwarded to http://localhost:8766 here. Both ports must match:
+# pipeline-view checks the request origin. Fails if 8766 is already taken here.
+abbr --add jobs-blizzard --position command 'ssh -t -L 127.0.0.1:8766:127.0.0.1:8766 -o ExitOnForwardFailure=yes -o ServerAliveInterval=30 blizzard-vjff9dr-wsl "terminal_theme $(string escape -- "$(terminal_theme)"); tmuxinator start ai-job-search"'
+
 alias du 'du -h'
 alias mkdir 'mkdir -p'
 alias tmux 'TERM=xterm-256color command tmux'
